@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(node --version)",
+      "Shell(npm:*)",
+      "Shell(npx vite build 2 >& 1)",
+      "Shell(node import-test.mjs 2 >& 1)",
+      "Shell(node visual.mjs 2 >& 1)",
+      "Shell(npx vitest run 2 >& 1)",
+      "Shell(node run-tests.mjs 2 >& 1)",
+      "Shell(npx vitest run src/lib/debt.test.js 2 >& 1)",
+      "Shell(rm:*)",
+      "Shell(node final-shots.mjs 2 >& 1)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}

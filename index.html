@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Track money received from home, record daily expenses, and see where your money goes." />
+    <meta name="color-scheme" content="light dark" />
+    <title>Expense Tracker</title>
+    <script>
+      (function () {
+        var theme = 'system';
+        try {
+          var raw = localStorage.getItem('expenseTracker_settings');
+          if (raw) theme = JSON.parse(raw).theme || 'system';
+        } catch (e) {
+          theme = 'system';
+        }
+        var dark =
+          theme === 'dark' ||
+          (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
