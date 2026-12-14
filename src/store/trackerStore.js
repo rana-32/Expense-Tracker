@@ -7,6 +7,7 @@ import {
 import { createId, resolveRecordId } from '../lib/id.js';
 import { isValidISODate } from '../lib/date.js';
 import { KEYS, isStorageAvailable, readJSON, writeJSON, removeKey } from '../lib/storage.js';
+import { makeTrashEntry, purgeExpired, isTrashKind } from '../lib/trash.js';
 
 const DEFAULT_SETTINGS = {
   theme: 'system',
@@ -155,6 +156,49 @@ function sanitizePaymentList(raw, validRecordIds) {
     .filter(Boolean);
 }
 
+function sanitizeTrashEntry(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (!isTrashKind(raw.kind)) return null;
+
+  const isDebtLike = raw.kind === 'debt' || raw.kind === 'lending';
+  const record = isDebtLike
+    ? sanitizeDebtRecord(raw.record, new Set())
+    : sanitizeRecord(raw.record, new Set(), raw.kind === 'expense' ? OTHERS_CATEGORY_ID : null);
+  if (!record) return null;
+
+  const now = new Date().toISOString();
+  const deletedAt = typeof raw.deletedAt === 'string' && raw.deletedAt ? raw.deletedAt : now;
+  const expiresAt = typeof raw.expiresAt === 'string' && raw.expiresAt ? raw.expiresAt : now;
+  const payments = isDebtLike
+    ? sanitizePaymentList(raw.payments, new Set([record.id]))
+    : [];
+
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : `trash-${raw.kind}-${record.id}`,
+    kind: raw.kind,
+    deletedAt,
+    expiresAt,
+    record,
+    payments,
+  };
+}
+
+function sanitizeTrashList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const entries = [];
+  raw.forEach((item) => {
+    const entry = sanitizeTrashEntry(item);
+    if (!entry) return;
+    if (seen.has(entry.id)) {
+      entry.id = `trash-${entry.kind}-${entry.record.id}-${createId()}`;
+    }
+    seen.add(entry.id);
+    entries.push(entry);
+  });
+  return entries;
+}
+
 function loadState() {
   const categories = sanitizeCategories(readJSON(KEYS.categories, null));
 
@@ -172,6 +216,7 @@ function loadState() {
   const lendings = sanitizeDebtList(readJSON(KEYS.lendings, null));
   const validDebtIds = new Set([...debts, ...lendings].map((record) => record.id));
   const debtPayments = sanitizePaymentList(readJSON(KEYS.debtPayments, null), validDebtIds);
+  const trash = sanitizeTrashList(readJSON(KEYS.trash, null));
 
   return {
     expenses,
@@ -180,6 +225,7 @@ function loadState() {
     debts,
     lendings,
     debtPayments,
+    trash,
     settings: sanitizeSettings(readJSON(KEYS.settings, null)),
     ready: true,
   };
@@ -192,6 +238,7 @@ let state = {
   debts: [],
   lendings: [],
   debtPayments: [],
+  trash: [],
   settings: DEFAULT_SETTINGS,
   ready: false,
   lastError: null,
@@ -265,8 +312,17 @@ export function initializeStore() {
     if (!Array.isArray(readJSON(KEYS.debtPayments, null))) {
       writeJSON(KEYS.debtPayments, []);
     }
+    if (!Array.isArray(readJSON(KEYS.trash, null))) {
+      writeJSON(KEYS.trash, []);
+    }
   } catch {
     // Storage blocked; the app still works in-memory for this session.
+  }
+
+  try {
+    purgeExpiredTrash();
+  } catch {
+    // A read-only session should never fail to boot because of trash cleanup.
   }
 
   emit();
@@ -280,7 +336,113 @@ export function isReady() {
 export function reloadFromStorage() {
   const loaded = loadState();
   state = { ...loaded, lastError: state.lastError };
+  purgeExpiredTrash();
   emit();
+}
+
+/* ----------------------------------- trash ----------------------------------- */
+
+function pushToTrash(entry) {
+  return [entry, ...state.trash];
+}
+
+export function purgeExpiredTrash(now = Date.now()) {
+  const kept = purgeExpired(state.trash, now);
+  const removed = state.trash.length - kept.length;
+  if (removed > 0) {
+    try {
+      persist([[KEYS.trash, kept]]);
+    } catch (error) {
+      fail(error, KEYS.trash);
+    }
+    commit({ trash: kept });
+  }
+  return removed;
+}
+
+export function emptyTrash() {
+  try {
+    persist([[KEYS.trash, []]]);
+  } catch (error) {
+    fail(error, KEYS.trash);
+  }
+  commit({ trash: [] });
+}
+
+export function purgeTrashEntry(trashId) {
+  const trash = state.trash.filter((entry) => entry.id !== trashId);
+  try {
+    persist([[KEYS.trash, trash]]);
+  } catch (error) {
+    fail(error, KEYS.trash);
+  }
+  commit({ trash });
+}
+
+function uniqueRecordId(id, list) {
+  if (!list.some((item) => item.id === id)) return id;
+  let next = createId();
+  while (list.some((item) => item.id === next)) next = createId();
+  return next;
+}
+
+export function restoreTrashEntry(trashId) {
+  const entry = state.trash.find((item) => item.id === trashId);
+  if (!entry) throw new Error('Trash entry not found');
+
+  const trash = state.trash.filter((item) => item.id !== trashId);
+  const record = { ...entry.record };
+
+  if (entry.kind === 'expense') {
+    record.id = uniqueRecordId(record.id, state.expenses);
+    const expenses = [record, ...state.expenses];
+    try {
+      persist([[KEYS.expenses, expenses], [KEYS.trash, trash]]);
+    } catch (error) {
+      fail(error, KEYS.expenses);
+    }
+    commit({ expenses, trash });
+    return { kind: entry.kind, id: record.id };
+  }
+
+  if (entry.kind === 'income') {
+    record.id = uniqueRecordId(record.id, state.incomes);
+    const incomes = [record, ...state.incomes];
+    try {
+      persist([[KEYS.income, incomes], [KEYS.trash, trash]]);
+    } catch (error) {
+      fail(error, KEYS.income);
+    }
+    commit({ incomes, trash });
+    return { kind: entry.kind, id: record.id };
+  }
+
+  // debt / lending: restore the record together with its payment history.
+  record.id = uniqueRecordId(record.id, listFor(entry.kind));
+  const list = [record, ...listFor(entry.kind)];
+  const livePayments = [...state.debtPayments];
+  const restoredPayments = (Array.isArray(entry.payments) ? entry.payments : []).map((payment) => {
+    const restored = {
+      ...payment,
+      id: uniqueRecordId(payment.id, livePayments),
+      recordId: record.id,
+    };
+    livePayments.push(restored);
+    return restored;
+  });
+  const debtPayments = [...restoredPayments, ...state.debtPayments];
+  const key = debtKeyFor(entry.kind);
+  try {
+    persist([
+      [key, list],
+      [KEYS.debtPayments, debtPayments],
+      [KEYS.trash, trash],
+    ]);
+  } catch (error) {
+    fail(error, key);
+  }
+  commit(entry.kind === 'debt' ? { debts: list, debtPayments, trash } : { lendings: list, debtPayments, trash });
+  return { kind: entry.kind, id: record.id };
 }
 
 /* ---------------------------------- expenses --------------------------------- */
@@ -329,13 +491,19 @@ export function updateExpense(id, patch) {
 }
 
 export function deleteExpense(id) {
+  const record = state.expenses.find((expense) => expense.id === id);
+  if (!record) return;
   const expenses = state.expenses.filter((expense) => expense.id !== id);
+  const trash = pushToTrash(makeTrashEntry({ kind: 'expense', record }));
   try {
-    persist([[KEYS.expenses, expenses]]);
+    persist([
+      [KEYS.expenses, expenses],
+      [KEYS.trash, trash],
+    ]);
   } catch (error) {
     fail(error, KEYS.expenses);
   }
-  commit({ expenses });
+  commit({ expenses, trash });
 }
 
 /* ----------------------------------- income ---------------------------------- */
@@ -383,13 +551,19 @@ export function updateIncome(id, patch) {
 }
 
 export function deleteIncome(id) {
+  const record = state.incomes.find((income) => income.id === id);
+  if (!record) return;
   const incomes = state.incomes.filter((income) => income.id !== id);
+  const trash = pushToTrash(makeTrashEntry({ kind: 'income', record }));
   try {
-    persist([[KEYS.income, incomes]]);
+    persist([
+      [KEYS.income, incomes],
+      [KEYS.trash, trash],
+    ]);
   } catch (error) {
     fail(error, KEYS.income);
   }
-  commit({ incomes });
+  commit({ incomes, trash });
 }
 
 /* ------------------------------ debts & lendings ----------------------------- */
@@ -459,21 +633,30 @@ export function updateDebtRecord(kind, id, patch) {
 
 export function deleteDebtRecord(kind, id) {
   if (!isDebtKind(kind)) throw new Error('Unknown debt kind');
-  const list = listFor(kind).filter((record) => record.id !== id);
+  const record = listFor(kind).find((item) => item.id === id);
+  if (!record) return { removedPayments: 0 };
+  const list = listFor(kind).filter((item) => item.id !== id);
+  const removedPayments = state.debtPayments.filter((payment) => payment.recordId === id);
   const payments = state.debtPayments.filter((payment) => payment.recordId !== id);
+  const trash = pushToTrash(makeTrashEntry({ kind, record, payments: removedPayments }));
 
   const key = debtKeyFor(kind);
-  // Payments are removed alongside the record so no orphan history remains.
+  // Payments move to Trash with the record so nothing is orphaned or lost.
   try {
     persist([
       [key, list],
       [KEYS.debtPayments, payments],
+      [KEYS.trash, trash],
     ]);
   } catch (error) {
     fail(error, key);
   }
-  commit(kind === 'debt' ? { debts: list, debtPayments: payments } : { lendings: list, debtPayments: payments });
-  return { removedPayments: state.debtPayments.length - payments.length };
+  commit(
+    kind === 'debt'
+      ? { debts: list, debtPayments: payments, trash }
+      : { lendings: list, debtPayments: payments, trash }
+  );
+  return { removedPayments: removedPayments.length };
 }
 
 export function addDebtPayment(input) {
@@ -666,6 +849,7 @@ export function clearAllData() {
       [KEYS.debts, []],
       [KEYS.lendings, []],
       [KEYS.debtPayments, []],
+      [KEYS.trash, []],
     ]);
   } catch (error) {
     fail(error, KEYS.expenses);
@@ -679,6 +863,7 @@ export function clearAllData() {
     debts: [],
     lendings: [],
     debtPayments: [],
+    trash: [],
   });
 }
 

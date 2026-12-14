@@ -9,8 +9,8 @@ export function ExpenseTable({ expenses, categories, onEdit, onDelete }) {
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden md:block">
-        <table className="w-full border-collapse text-left">
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[36rem] border-collapse text-left">
           <thead>
             <tr className="border-b border-border text-xs font-medium uppercase tracking-wide text-text-subtle">
               <th scope="col" className="px-5 py-2 font-medium">Date</th>
@@ -111,8 +111,8 @@ export function ExpenseTable({ expenses, categories, onEdit, onDelete }) {
 export function IncomeTable({ records, onEdit, onDelete }) {
   return (
     <>
-      <div className="hidden md:block">
-        <table className="w-full border-collapse text-left">
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[32rem] border-collapse text-left">
           <thead>
             <tr className="border-b border-border text-xs font-medium uppercase tracking-wide text-text-subtle">
               <th scope="col" className="px-5 py-2 font-medium">Date</th>

@@ -23,6 +23,7 @@ import { EmptyState } from '../components/ui/States.jsx';
 import { Pagination, Tabs } from '../components/ui/Misc.jsx';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
+import { NetBalanceCard } from '../components/debt/NetBalanceCard.jsx';
 import { DebtSummaryCards } from '../components/debt/DebtSummaryCards.jsx';
 import { DebtFilters } from '../components/debt/DebtFilters.jsx';
 import { DebtTable } from '../components/debt/DebtTable.jsx';
@@ -207,6 +208,10 @@ export function DebtPage() {
         />
       </div>
 
+      <div className="mb-3">
+        <NetBalanceCard totals={totals} />
+      </div>
+
       <DebtSummaryCards totals={totals} kind={kind} />
 
       {hasAnyRecords ? (
@@ -347,13 +352,14 @@ export function DebtPage() {
               <span className="font-semibold text-text">
                 {formatCurrency(deletingRecord.amount)}
               </span>{' '}
-              for {deletingRecord.person} from {toDisplayDate(deletingRecord.date)} will be removed
+              for {deletingRecord.person} from {toDisplayDate(deletingRecord.date)} will be moved to
+              Trash
               {deletingRecord.paymentCount > 0
                 ? `, along with ${deletingRecord.paymentCount} payment${
                     deletingRecord.paymentCount === 1 ? '' : 's'
-                  }.`
-                : '.'}{' '}
-              This cannot be undone.
+                  },`
+                : ''}{' '}
+              and removed automatically after 10 days.
             </>
           ) : null
         }

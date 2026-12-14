@@ -6,6 +6,7 @@ export const KEYS = {
   debts: 'expenseTracker_debts',
   lendings: 'expenseTracker_lendings',
   debtPayments: 'expenseTracker_debtPayments',
+  trash: 'expenseTracker_trash',
 };
 
 export const STORAGE_ERROR = {

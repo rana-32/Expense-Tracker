@@ -11,7 +11,7 @@ function PersonButton({ person, onOpen }) {
     <button
       type="button"
       onClick={() => onOpen()}
-      className="truncate text-left text-sm font-medium text-text underline-offset-2 hover:text-primary hover:underline"
+      className="block max-w-full truncate text-left text-sm font-medium text-text underline-offset-2 hover:text-primary hover:underline"
       title={`View ${person}'s history`}
     >
       {person}

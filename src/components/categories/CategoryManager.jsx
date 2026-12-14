@@ -28,8 +28,8 @@ export function CategoryManager() {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+        <div className="min-w-0">
           <h2 className="text-md font-semibold text-text">Categories</h2>
           <p className="text-sm text-text-muted">
             Defaults are protected. Add your own for anything else.

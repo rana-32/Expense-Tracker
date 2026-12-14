@@ -5,6 +5,7 @@ import {
   Wallet,
   HandCoins,
   ChartPie,
+  Trash2,
   Settings,
   Sun,
   Moon,
@@ -17,6 +18,7 @@ import { useTracker } from '../../hooks/useTracker.js';
 import { useTheme } from '../../hooks/useTheme.js';
 import { formatCurrency } from '../../lib/format.js';
 import { computeTotals } from '../../lib/analytics.js';
+import logo from '../../assets/et-logo.png';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -24,19 +26,25 @@ export const NAV_ITEMS = [
   { to: '/income', label: 'Money Received', icon: Wallet, shortLabel: 'Received' },
   { to: '/debt', label: 'Debt & Lending', icon: HandCoins, shortLabel: 'Debts' },
   { to: '/analytics', label: 'Analytics', icon: ChartPie },
+  { to: '/trash', label: 'Trash', icon: Trash2, shortLabel: 'Trash' },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 // The bottom bar is narrow, so only primary destinations live there. Debt,
-// Analytics and Settings stay reachable from the hamburger menu.
-const TAB_BAR_ITEMS = NAV_ITEMS.filter((item) => item.to !== '/settings');
+// Analytics, Trash and Settings stay reachable from the hamburger menu.
+const TAB_BAR_ITEMS = NAV_ITEMS.filter((item) => item.to !== '/settings' && item.to !== '/trash');
 
 function Brand({ compact = false }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 items-center justify-center rounded-field bg-primary text-primary-fg">
-        <Wallet size={16} aria-hidden="true" />
-      </span>
+      <img
+        src={logo}
+        alt="Expense Tracker logo"
+        width={32}
+        height={32}
+        className="h-8 w-8 shrink-0 rounded-[0.5rem] object-cover"
+        decoding="async"
+      />
       {!compact ? (
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold leading-tight text-text">Expense Tracker</p>
@@ -169,17 +177,17 @@ export function MobileHeader() {
   return (
     <>
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface px-3 lg:hidden">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
             aria-label={open ? 'Close menu' : 'Open menu'}
-            className="-ml-1 flex h-9 w-9 items-center justify-center rounded-field text-text-muted hover:bg-surface-hover hover:text-text"
+            className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-field text-text-muted hover:bg-surface-hover hover:text-text"
           >
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
-          <p className="text-sm font-semibold text-text">
+          <p className="truncate text-sm font-semibold text-text">
             {current?.label || 'Expense Tracker'}
           </p>
         </div>
@@ -268,7 +276,10 @@ export function AppShell({ children }) {
       </a>
       <Sidebar />
       <MobileHeader />
-      <main id="app-main" className="pb-16 lg:pb-0 lg:pl-60">
+      <main
+        id="app-main"
+        className="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-60"
+      >
         <div className="mx-auto w-full max-w-[1180px] px-3 py-4 sm:px-5 sm:py-6">{children}</div>
       </main>
       <MobileTabBar />

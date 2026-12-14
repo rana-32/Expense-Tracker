@@ -114,7 +114,7 @@ export function CategoryFormModal({ open, onClose, category = null, categories, 
 
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-text">Icon</span>
-          <div className="grid grid-cols-8 gap-1" role="group" aria-label="Category icon">
+          <div className="grid grid-cols-5 gap-1 sm:grid-cols-8" role="group" aria-label="Category icon">
             {CATEGORY_ICON_KEYS.map((iconKey) => {
               const Icon = CATEGORY_ICONS[iconKey].icon;
               const active = form.icon === iconKey;

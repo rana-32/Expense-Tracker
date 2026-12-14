@@ -168,7 +168,8 @@ export function IncomePage() {
           deleting ? (
             <>
               <span className="font-semibold text-text">{formatCurrency(deleting.amount)}</span> received
-              on {toDisplayDate(deleting.date)} will be removed. This cannot be undone.
+              on {toDisplayDate(deleting.date)} will be moved to Trash and removed automatically
+              after 10 days.
             </>
           ) : null
         }

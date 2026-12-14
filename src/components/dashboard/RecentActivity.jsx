@@ -25,7 +25,7 @@ export function RecentActivity({ expenses, incomes, categories, limit = 7 }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5 sm:px-5">
         <h2 className="text-sm font-semibold text-text">Recent activity</h2>
         <Tabs
           ariaLabel="Filter recent activity"

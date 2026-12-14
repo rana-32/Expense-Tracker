@@ -6,6 +6,7 @@ import { ExpensesPage } from './pages/ExpensesPage.jsx';
 import { IncomePage } from './pages/IncomePage.jsx';
 import { DebtPage } from './pages/DebtPage.jsx';
 import { AnalyticsPage } from './pages/AnalyticsPage.jsx';
+import { TrashPage } from './pages/TrashPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { useTheme } from './hooks/useTheme.js';
@@ -60,6 +61,14 @@ export default function App() {
             element={
               <AppShell>
                 <AnalyticsPage />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/trash"
+            element={
+              <AppShell>
+                <TrashPage />
               </AppShell>
             }
           />
